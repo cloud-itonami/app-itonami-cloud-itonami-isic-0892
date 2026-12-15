@@ -1,0 +1,122 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-isic-0892
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.peatextractionops.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-isic-0892")
+  (:iri-base "https://itonami.cloud/ns/peat-extraction-ops#")
+
+  (class :peat-extraction-ops/ExtractionSite
+    (:extends [:kotoba/Resource])
+    (:implements [:peat-extraction-ops/DomainGovernedArtifact])
+    (:primary-key :peat-extraction-ops/siteId)
+    (:required [:peat-extraction-ops/siteId :peat-extraction-ops/siteName :peat-extraction-ops/extractionMethod :peat-extraction-ops/geographicRegion :peat-extraction-ops/totalAreaHectares :peat-extraction-ops/activeSince :peat-extraction-ops/isActive])
+    (:invariant "Every extraction operation must pass through the governor pipeline (intake → advise → govern → decide → commit/hold) before proceeding; no o")
+    (:meaning "governor"))
+
+  (class :peat-extraction-ops/ExtractionRecord
+    (:extends [:kotoba/Resource])
+    (:implements [:peat-extraction-ops/DomainGovernedArtifact])
+    (:primary-key :peat-extraction-ops/recordId)
+    (:required [:peat-extraction-ops/recordId :peat-extraction-ops/volumeCubicMeters :peat-extraction-ops/moistureContentPercent :peat-extraction-ops/extractionDate :peat-extraction-ops/operatorId :peat-extraction-ops/methodUsed :peat-extraction-ops/siteId])
+    (:invariant "The advisor must evaluate all pending extraction operations and environmental concerns before the governor stage; advisory output is a prere")
+    (:meaning "advisor"))
+
+  (class :peat-extraction-ops/ExtractionOperation
+    (:extends [:kotoba/Resource])
+    (:implements [:peat-extraction-ops/DomainGovernedArtifact])
+    (:primary-key :peat-extraction-ops/operationId)
+    (:required [:peat-extraction-ops/operationId :peat-extraction-ops/scheduledStart :peat-extraction-ops/scheduledEnd :peat-extraction-ops/status :peat-extraction-ops/crewSize :peat-extraction-ops/equipmentList :peat-extraction-ops/siteId])
+    (:invariant "Extraction records must declare a method ('milled' or 'sodBlockCut') that matches the parent site's extractionMethod; cross-method records a")
+    (:meaning "policy"))
+
+  (class :peat-extraction-ops/EnvironmentalConcern
+    (:extends [:kotoba/Resource])
+    (:implements [:peat-extraction-ops/DomainGovernedArtifact])
+    (:primary-key :peat-extraction-ops/concernId)
+    (:required [:peat-extraction-ops/concernId :peat-extraction-ops/concernType :peat-extraction-ops/severityLevel :peat-extraction-ops/flaggedAt :peat-extraction-ops/isResolved :peat-extraction-ops/notes :peat-extraction-ops/operationId])
+    (:invariant "No shipment order may be dispatched if any unresolved EnvironmentalConcern with severityLevel >= 4 exists for the source site; dispatch is b")
+    (:meaning "invariant"))
+
+  (class :peat-extraction-ops/ShipmentOrder
+    (:extends [:kotoba/Resource])
+    (:implements [:peat-extraction-ops/DomainGovernedArtifact])
+    (:primary-key :peat-extraction-ops/orderId)
+    (:required [:peat-extraction-ops/orderId :peat-extraction-ops/destinationFacility :peat-extraction-ops/quantityTons :peat-extraction-ops/requestedDeliveryDate :peat-extraction-ops/isDispatched :peat-extraction-ops/carrierName :peat-extraction-ops/recordId])
+    (:invariant "Every state transition on ExtractionOperation, EnvironmentalConcern, and ShipmentOrder must produce an immutable audit ledger entry with tim")
+    (:meaning "audit"))
+
+  (class :peat-extraction-ops/GovernanceDecision
+    (:extends [:kotoba/Resource])
+    (:implements [:peat-extraction-ops/DomainGovernedArtifact])
+    (:primary-key :peat-extraction-ops/decisionId)
+    (:required [:peat-extraction-ops/decisionId :peat-extraction-ops/decisionOutcome :peat-extraction-ops/decidedAt :peat-extraction-ops/decidedBy :peat-extraction-ops/rationale :peat-extraction-ops/requiresHumanApproval :peat-extraction-ops/siteId])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "A decision record produced by the PeatExtractionGovernor during the intake-advise-govern-decide pipeline, including approval or hold outcomes."))
+
+  (relation :peat-extraction-ops/siteHasExtractionRecords
+    (:from :peat-extraction-ops/ExtractionSite)
+    (:to :peat-extraction-ops/ExtractionRecord)
+    (:foreign-key :peat-extraction-ops/siteId))
+
+  (relation :peat-extraction-ops/siteHostsOperations
+    (:from :peat-extraction-ops/ExtractionSite)
+    (:to :peat-extraction-ops/ExtractionOperation)
+    (:foreign-key :peat-extraction-ops/siteId))
+
+  (relation :peat-extraction-ops/operationTriggersConcern
+    (:from :peat-extraction-ops/ExtractionOperation)
+    (:to :peat-extraction-ops/EnvironmentalConcern)
+    (:foreign-key :peat-extraction-ops/operationId))
+
+  (relation :peat-extraction-ops/recordFeedsShipment
+    (:from :peat-extraction-ops/ExtractionRecord)
+    (:to :peat-extraction-ops/ShipmentOrder)
+    (:foreign-key :peat-extraction-ops/recordId))
+
+  (relation :peat-extraction-ops/siteInformedByDecision
+    (:from :peat-extraction-ops/ExtractionSite)
+    (:to :peat-extraction-ops/GovernanceDecision)
+    (:foreign-key :peat-extraction-ops/siteId))
+
+  (action :peat-extraction-ops/log-extraction-record
+    (:target :peat-extraction-ops/ExtractionRecord)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Create a new extraction record for a site, capturing volume, moisture, method, and operator details."))
+
+  (action :peat-extraction-ops/schedule-extraction-operation
+    (:target :peat-extraction-ops/ExtractionOperation)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Create and schedule a new extraction operation at a site with crew and equipment assignments."))
+
+  (action :peat-extraction-ops/flag-environmental-concern
+    (:target :peat-extraction-ops/EnvironmentalConcern)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Raise a new environmental concern against an active operation or site for tracking and remediation."))
+
+  (action :peat-extraction-ops/dispatch-shipment-order
+    (:target :peat-extraction-ops/ShipmentOrder)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Mark a shipment order as dispatched and assign a carrier for delivery."))
+
+  (action :peat-extraction-ops/record-governance-decision
+    (:target :peat-extraction-ops/GovernanceDecision)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Log a governance decision (approve, hold, or reject) from the PeatExtractionGovernor pipeline."))
+
+  (action :peat-extraction-ops/resolve-environmental-concern
+    (:target :peat-extraction-ops/EnvironmentalConcern)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Mark an environmental concern as resolved after remediation actions have been completed."))
+
+)
