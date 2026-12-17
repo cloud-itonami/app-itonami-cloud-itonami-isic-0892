@@ -1,6 +1,3 @@
-export { dispatchShipmentOrder } from './actions/dispatchShipmentOrder.js';
-export { flagEnvironmentalConcern } from './actions/flagEnvironmentalConcern.js';
-export { logExtractionRecord } from './actions/logExtractionRecord.js';
-export { recordGovernanceDecision } from './actions/recordGovernanceDecision.js';
-export { resolveEnvironmentalConcern } from './actions/resolveEnvironmentalConcern.js';
-export { scheduleExtractionOperation } from './actions/scheduleExtractionOperation.js';
+export { confirmTaxonomyScheme } from './actions/confirmTaxonomyScheme.js';
+export { recordCrosswalkEdge } from './actions/recordCrosswalkEdge.js';
+export { registerConceptNode } from './actions/registerConceptNode.js';
